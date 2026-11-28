@@ -1,0 +1,36 @@
+{
+  "1": {
+    "question": "Explain the water cycle.",
+    "max_marks": 5,
+    "model_answer": "Water evaporates from oceans and land, rises and condenses into clouds, falls as precipitation, and flows back via runoff and groundwater.",
+    "key_points": [
+      {"point": "Evaporation", "marks": 1},
+      {"point": "Condensation / cloud formation", "marks": 1},
+      {"point": "Precipitation", "marks": 1},
+      {"point": "Runoff / collection", "marks": 1},
+      {"point": "Cycle is continuous", "marks": 1}
+    ],
+    "expected_score": 4
+  },
+  "2": {
+    "question": "Define photosynthesis.",
+    "max_marks": 3,
+    "model_answer": "Photosynthesis is the process by which green plants use sunlight, water and carbon dioxide to make glucose and release oxygen.",
+    "key_points": [
+      {"point": "Green plants using sunlight", "marks": 1},
+      {"point": "Uses water and carbon dioxide", "marks": 1},
+      {"point": "Produces glucose and oxygen", "marks": 1}
+    ],
+    "expected_score": 3
+  },
+  "3": {
+    "question": "Name any two renewable energy sources.",
+    "max_marks": 2,
+    "model_answer": "Solar and wind energy (also hydro, geothermal, biomass).",
+    "key_points": [
+      {"point": "First valid source", "marks": 1},
+      {"point": "Second valid source", "marks": 1}
+    ],
+    "expected_score": 2
+  }
+}
