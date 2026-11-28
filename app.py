@@ -55,8 +55,8 @@ if os.path.exists("answer_key.json"):
 with st.sidebar:
     st.header("Settings")
     token = st.text_input("Google AI Studio API key", type="password")
-    mode = st.radio("Input", ["Image (OCR)", "Paste text (skip OCR)"])
-    model_name = st.text_input("Gemini model (OCR + judge)", value="gemini-3.8-flash")
+    mode = st.radio("Input", ["Image (OCR)", "Paste text (skip OCR)"], index=1)
+    model_name = st.text_input("Gemini model (OCR + judge)", value="gemini-3.5-flash-lite, gemini-3.1-flash-lite, gemini-3.7-flash, gemini-3.8-flash")
     use_pre = st.checkbox("Preprocess images", value=True)
     w_llm = 1.0
     use_emb = False

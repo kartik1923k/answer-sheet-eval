@@ -3,3 +3,5 @@
 __pycache__/
 *.pyc
 .venv/
+gemini_check.py
+gemini_gen_check.py

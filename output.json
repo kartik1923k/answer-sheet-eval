@@ -1,0 +1,29 @@
+[
+  {
+    "question_no":1,
+    "extracted_text":"Explain the water cycle:\n\nAns\u21d2 Water evaporates from oceans and land rises and condenses into cloud, falls as precipitation, and flow back via runoff and ground water.",
+    "score":4.0,
+    "max_score":5,
+    "key_score":4,
+    "confidence":"high",
+    "reason":"clean extraction and scores agree"
+  },
+  {
+    "question_no":2,
+    "extracted_text":"Define Photosynthesis ?\n\nAns Photosynthesis is the process by which green plants use sunlight, water and carbon dioxide to make glucose and release oxygen.",
+    "score":3.0,
+    "max_score":3,
+    "key_score":3,
+    "confidence":"high",
+    "reason":"clean extraction and scores agree"
+  },
+  {
+    "question_no":3,
+    "extracted_text":"Name any two renewable energy source\n\nAns Solar & wind energy",
+    "score":2.0,
+    "max_score":2,
+    "key_score":2,
+    "confidence":"high",
+    "reason":"clean extraction and scores agree"
+  }
+]

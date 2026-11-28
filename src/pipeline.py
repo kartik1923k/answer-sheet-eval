@@ -1,6 +1,5 @@
-
-"""Pipeline (Hugging Face Inference API): Preprocess -> OCR (VLM) -> Structure -> Score -> Confidence
-No torch / OpenCV / PyMuPDF needed, so it works on locked-down machines."""
+"""Pipeline (Gemini REST API): Preprocess -> OCR (VLM) -> Structure -> Score -> Confidence
+Uses only requests + Pillow (no torch / OpenCV / PyMuPDF), so it works on locked-down machines."""
 import base64
 import io
 import json
@@ -87,28 +86,42 @@ def _to_parts(content):
 
 
 def _llm(client, model, content, max_tokens=1000, json_mode=False):
+    """`model` may be a comma-separated list; if one is busy/unavailable the next is tried."""
     body = {
         "contents": [{"role": "user", "parts": _to_parts(content)}],
         "generationConfig": {"temperature": 0.1, "maxOutputTokens": max(max_tokens, 4096)},
     }
     if json_mode:
         body["generationConfig"]["responseMimeType"] = "application/json"
-    url = f"{API_ROOT}/{model}:generateContent"
+    models = [m.strip() for m in model.split(",") if m.strip()]
     last = None
-    for attempt in range(6):
-        r = requests.post(url, params={"key": client.api_key}, json=body, timeout=180)
-        if r.status_code in (429, 500, 503):
-            last = r.text
-            time.sleep(4 * (attempt + 1))
-            continue
-        if r.status_code != 200:
-            raise RuntimeError(f"Gemini API error {r.status_code}: {r.text[:400]}")
-        data = r.json()
-        try:
-            return "".join(p.get("text", "") for p in data["candidates"][0]["content"]["parts"])
-        except (KeyError, IndexError):
-            raise RuntimeError(f"Empty/blocked response: {str(data)[:400]}")
-    raise RuntimeError(f"Gemini API busy/rate-limited: {str(last)[:300]}")
+    for name in models:
+        url = f"{API_ROOT}/{name}:generateContent"
+        for attempt in range(3):
+            try:
+                r = requests.post(url, headers={"x-goog-api-key": client.api_key}, json=body, timeout=90)
+            except (requests.exceptions.SSLError, requests.exceptions.ConnectionError) as e:
+                last = f"{name}: {type(e).__name__}: {str(e)[:200]}"
+                time.sleep(3 * (attempt + 1))
+                continue  # flaky connection -> retry the same model
+            except requests.exceptions.RequestException as e:
+                last = f"{name}: {type(e).__name__}"
+                break  # timeout -> try next model
+            if r.status_code in (429, 500, 503):
+                last = f"{name}: {r.status_code} {r.text[:150]}"
+                time.sleep(3 * (attempt + 1))
+                continue
+            if r.status_code == 404:
+                last = f"{name}: model not found"
+                break  # unknown/retired model -> try next
+            if r.status_code != 200:
+                raise RuntimeError(f"Gemini API error {r.status_code}: {r.text[:400]}")
+            data = r.json()
+            try:
+                return "".join(p.get("text", "") for p in data["candidates"][0]["content"]["parts"])
+            except (KeyError, IndexError):
+                raise RuntimeError(f"Empty/blocked response: {str(data)[:400]}")
+    raise RuntimeError(f"All models failed or busy. Last: {last}")
 
 
 def _parse_json(text):
@@ -146,13 +159,13 @@ def preprocess(img: Image.Image) -> Image.Image:
     g = g.filter(ImageFilter.MedianFilter(3))
     g = ImageOps.autocontrast(g, cutoff=1)
     out = g.convert("RGB")
-    out.thumbnail((1600, 1600))
+    out.thumbnail((1000, 1000))
     return out
 
 
 def _data_url(img: Image.Image) -> str:
     buf = io.BytesIO()
-    img.save(buf, format="JPEG", quality=85)
+    img.save(buf, format="JPEG", quality=70)
     return "data:image/jpeg;base64," + base64.b64encode(buf.getvalue()).decode()
 
 
@@ -173,8 +186,20 @@ def ocr_pages(client, model, images, use_preprocess=True, progress=None):
 
 # ---------- 2. Structure ----------
 Q_PAT = re.compile(
-    r"(?im)^\s*(?:(?:q(?:uestion)?|ans(?:wer)?)\.?\s*(\d{1,2})\b[\.\):\-]?|(\d{1,2})[\.\)])\s*"
+    r"(?im)^\s*(?:(?:q(?:uestion)?|ans(?:wer)?)\.?\s*(\d{1,2})\b[\.\):\->=]*|(\d{1,2})[\.\)])\s*"
 )
+
+
+Q_EXPLICIT = re.compile(r"(?im)^\s*(?:q(?:uestion)?)\.?\s*(\d{1,2})\b[\.\):\->=]*\s*")
+
+
+def _markers(txt, valid_qs):
+    """Prefer explicit 'Q<n>' markers; use bare '1.' only if the page has none."""
+    ms = [(m, int(m.group(1))) for m in Q_EXPLICIT.finditer(txt) if int(m.group(1)) in valid_qs]
+    if ms:
+        return ms
+    return [(m, int(m.group(1) or m.group(2))) for m in Q_PAT.finditer(txt)
+            if int(m.group(1) or m.group(2)) in valid_qs]
 
 
 def structure_answers(page_texts, valid_qs):
@@ -196,16 +221,15 @@ def structure_answers(page_texts, valid_qs):
             a["spill"] = True
 
     for pi, txt in enumerate(page_texts, 1):
-        ms = [m for m in Q_PAT.finditer(txt) if int(m.group(1) or m.group(2)) in valid_qs]
+        ms = _markers(txt, valid_qs)
         if not ms:
             if current is not None:
                 add(current, txt.strip(), pi)
             continue
         if current is not None:
-            add(current, txt[: ms[0].start()].strip(), pi)
-        for i, m in enumerate(ms):
-            q = int(m.group(1) or m.group(2))
-            end = ms[i + 1].start() if i + 1 < len(ms) else len(txt)
+            add(current, txt[: ms[0][0].start()].strip(), pi)
+        for i, (m, q) in enumerate(ms):
+            end = ms[i + 1][0].start() if i + 1 < len(ms) else len(txt)
             current = q
             add(q, txt[m.end():end].strip(), pi)
     return ans
@@ -259,7 +283,7 @@ def _confidence(raw, answer, spill, llm_s, emb_s, max_marks, parsed_ok):
     illegible = raw.count("[?]")
     strikes = len(re.findall(r"\[STRIKE:", raw))
 
-    if words < 4:
+    if words < 2:
         level, reasons = 2, ["answer empty or very short"]
     if not parsed_ok and words >= 4:
         level = max(level, 2); reasons.append("judge output could not be parsed")

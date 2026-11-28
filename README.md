@@ -2,7 +2,7 @@
 
 ## 1. create virtual environment:
    ```bash
-    python -m venv .venv
+    conda create -n signlang python=3.11 -y
    ```
 
 ## 2. Activate the virtual environment:
