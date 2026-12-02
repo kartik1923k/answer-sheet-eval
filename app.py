@@ -152,3 +152,9 @@ if "results" in st.session_state:
             with st.expander(f"Q{r.question_no} · {r.confidence.upper()} · {r.score}/{r.max_score} · {r.reason}"):
                 st.code(r.extracted_text or "(empty)")
                 st.caption(f"LLM: {r.llm_score} | Embedding: {r.embedding_score} | Note: {r.llm_note}")
+
+                
+
+                
+
+ 
